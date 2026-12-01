@@ -147,19 +147,21 @@
     .modal-grid b { color:var(--ink); font-weight:500; font-size:14px; word-break:break-word; }
     #modalPreco { font:800 clamp(40px,5vw,64px)/.9 'Barlow Condensed',sans-serif; color:var(--lime); letter-spacing:-.03em; }
     @media(max-width:560px) { .modal-grid { grid-template-columns:1fr; } #lista .breakdown-row .cols { grid-template-columns:repeat(2,1fr); } }
-  </style></head><body><div id="loginScreen" style="position:fixed;inset:0;z-index:999;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--ink);padding:20px">
-<form id="loginForm" style="max-width:340px;width:100%;display:flex;flex-direction:column;gap:12px">
-<div class="eyebrow">Lumi Studio</div><h1 style="margin:0">Entrar</h1>
-<label for="loginSenha">Senha</label><input id="loginSenha" type="password" autocomplete="current-password" required>
+  </style></head><body><div id="loginScreen" hidden style="position:fixed;inset:0;z-index:999;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);color:var(--ink);padding:20px">
+<form id="loginForm" style="max-width:340px;width:100%;display:flex;flex-direction:column;gap:12px;background:var(--bg);padding:24px;border-radius:16px">
+<div class="eyebrow">Lumi Studio</div><h1 style="margin:0">Senha da planilha</h1>
+<p class="hint" style="margin:0">A calculadora já abre sem senha. Informe a chave só se o Apps Script ainda estiver exigindo a propriedade CHAVE.</p>
+<label for="loginSenha">Senha</label><input id="loginSenha" type="password" autocomplete="current-password">
 <label style="display:flex;gap:8px;align-items:center"><input id="loginLembrar" type="checkbox" style="width:auto"> Lembrar neste navegador</label>
-<button id="btnLogin" type="submit" class="primary">Entrar</button><p id="loginErro" role="alert" class="err" style="min-height:1.2em;margin:0"></p>
+<p style="display:flex;gap:8px;flex-wrap:wrap;margin:0"><button id="btnLogin" type="submit" class="primary">Entrar</button><button id="btnPularSenha" type="button" class="secondary">Agora não</button></p>
+<p id="loginErro" role="alert" class="err" style="min-height:1.2em;margin:0"></p>
 </form></div>
 <div id="appRoot" hidden><div class="shell"><header><div><div class="eyebrow">Lumi Studio · Impressão 3D</div><h1>Custo <span>por peça</span></h1><p class="intro">Custo da peça e preço de venda. O markup sobre o custo continua sendo a base do preço.</p></div></header>
 <nav class="viewtabs" role="tablist">
 <button type="button" role="tab" id="tabCalc" data-view="calc">Calculadora</button>
 <button type="button" role="tab" id="tabPecas" data-view="pecas">Peças salvas</button>
 <button type="button" role="tab" id="tabConfig" data-view="config">Configurações</button>
-<button id="btnSair" type="button" class="secondary sair">Sair</button></nav>
+<button id="btnSair" type="button" class="secondary sair" hidden>Sair</button></nav>
 <main>
 <div id="viewCalc" class="view" role="tabpanel">
 <section class="panel"><div class="panel-heading"><h2>01 — Peça</h2></div>
@@ -380,17 +382,25 @@ async function lerArquivoGcode(file){
 
 let chave='',params=null,pecas=[],listaSuja=true,ultimo=null;
 function guardada(){return localStorage.getItem(KEY_LS)||sessionStorage.getItem(KEY_LS)||'';}
-function limparChave(){localStorage.removeItem(KEY_LS);sessionStorage.removeItem(KEY_LS);sessionStorage.removeItem(PAR_SS);chave='';params=null;}
-async function api(body){const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({chave},body))});return res.json();}
+function atualizarBotaoSair(){if($('btnSair'))$('btnSair').hidden=!chave;}
+function limparChave(){localStorage.removeItem(KEY_LS);sessionStorage.removeItem(KEY_LS);chave='';atualizarBotaoSair();}
+async function api(body){
+ const send=async k=>{const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({chave:k},body))});return res.json();};
+ let j=await send(chave);
+ // Se a chave guardada foi recusada, tenta de novo sem ela (Apps Script já pode estar aberto).
+ if(chaveRuim(j)&&chave&&body.acao!=='login'){limparChave();j=await send('');}
+ return j;}
 function chaveRuim(j){return !j.ok&&/chave/i.test(j.erro||'');}
-function sessaoExpirada(){limparChave();fecharPeca();mostrarLogin('Senha inválida ou alterada. Entre novamente.');}
-function mostrarLogin(msg){$('appRoot').hidden=true;$('loginScreen').style.display='flex';$('loginErro').textContent=msg||'';$('loginSenha').value='';$('loginSenha').focus();}
+function sessaoExpirada(){fecharPeca();mostrarLogin('A planilha ainda está pedindo a senha. Informe-a, ou desligue a CHAVE no Apps Script.');}
+function mostrarLogin(msg){$('loginScreen').hidden=false;$('loginScreen').style.display='flex';$('loginErro').textContent=msg||'';$('loginSenha').value='';$('loginSenha').focus();}
+function esconderLogin(){$('loginScreen').hidden=true;$('loginScreen').style.display='none';}
 
-$('loginForm').onsubmit=async e=>{e.preventDefault();const senha=$('loginSenha').value;if(!senha)return;$('btnLogin').disabled=true;$('loginErro').textContent='Verificando...';
- try{chave=senha;const j=await api({acao:'login'});if(!j.ok){chave='';$('loginErro').textContent='Senha incorreta.';return;}
-  limparChave();chave=senha;($('loginLembrar').checked?localStorage:sessionStorage).setItem(KEY_LS,senha);$('loginErro').textContent='';mostrarApp();
- }catch(err){chave='';$('loginErro').textContent='Não foi possível conectar: '+err.message;}finally{$('btnLogin').disabled=false;}};
-$('btnSair').onclick=()=>{limparChave();pecas=[];listaSuja=true;fecharPeca();$('lista').innerHTML='';$('listaNota').textContent='';mostrarLogin();};
+$('loginForm').onsubmit=async e=>{e.preventDefault();const senha=$('loginSenha').value;if(!senha){$('loginErro').textContent='Informe a senha.';return;}$('btnLogin').disabled=true;$('loginErro').textContent='Verificando...';
+ try{chave=senha;const j=await api({acao:'login'});if(!j.ok){chave='';atualizarBotaoSair();$('loginErro').textContent='Senha incorreta.';return;}
+  limparChave();chave=senha;($('loginLembrar').checked?localStorage:sessionStorage).setItem(KEY_LS,senha);atualizarBotaoSair();$('loginErro').textContent='';esconderLogin();listaSuja=true;carregarParams(true);abrirAba(abaDoHash()||localStorage.getItem(TAB_LS)||'calc');
+ }catch(err){chave='';atualizarBotaoSair();$('loginErro').textContent='Não foi possível conectar: '+err.message;}finally{$('btnLogin').disabled=false;}};
+$('btnPularSenha').onclick=()=>esconderLogin();
+$('btnSair').onclick=()=>{limparChave();pecas=[];listaSuja=true;fecharPeca();$('lista').innerHTML='';$('listaNota').textContent='';};
 
 // ---- parâmetros ----
 function aplicarParams(lista){params=lista;sessionStorage.setItem(PAR_SS,JSON.stringify(lista));montarMateriais();montarConfig();$('markupPct').value=markupInicial();setMarkup($('markupPct').value,false);render();if(pecas.length)mostrar();}
@@ -598,10 +608,10 @@ const HASH={calc:'#calculadora',pecas:'#pecas',config:'#configuracoes'};
 function abrirAba(v){if(!HASH[v])v='calc';localStorage.setItem(TAB_LS,v);
  [['calc','viewCalc','tabCalc'],['pecas','viewPecas','tabPecas'],['config','viewConfig','tabConfig']].forEach(([k,vw,tb])=>{$(vw).hidden=k!==v;$(tb).setAttribute('aria-selected',k===v);});
  if(location.hash!==HASH[v])history.replaceState(null,'',HASH[v]);
- if(v==='pecas'&&chave&&listaSuja){listaSuja=false;carregar();}}
+ if(v==='pecas'&&listaSuja){listaSuja=false;carregar();}}
 function abaDoHash(){return Object.keys(HASH).find(k=>HASH[k]===location.hash);}
 document.querySelectorAll('.viewtabs button[data-view]').forEach(b=>b.onclick=()=>abrirAba(b.dataset.view));
 window.addEventListener('hashchange',()=>abrirAba(abaDoHash()||'calc'));
-function mostrarApp(){$('loginScreen').style.display='none';$('appRoot').hidden=false;listaSuja=true;carregarParams(false);abrirAba(abaDoHash()||localStorage.getItem(TAB_LS)||'calc');}
-chave=guardada();if(chave)mostrarApp();else mostrarLogin();
+function mostrarApp(){esconderLogin();$('appRoot').hidden=false;listaSuja=true;carregarParams(false);abrirAba(abaDoHash()||localStorage.getItem(TAB_LS)||'calc');}
+chave=guardada();atualizarBotaoSair();mostrarApp();
 </script></body></html>
