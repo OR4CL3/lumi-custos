@@ -53,7 +53,7 @@
     .tabs { display:flex; gap:8px; margin:24px 0 18px; border-bottom:1px solid var(--line); }
     .tab-button { background:transparent; color:var(--muted); border:0; border-bottom:2px solid transparent; border-radius:0; padding:11px 4px 12px; }
     .tab-button.active { color:var(--lime); border-bottom-color:var(--lime); }
-    .hidden { display:none !important; }
+    .hidden { display:none !important; } .fields[hidden],#blocoMarkup[hidden],#blocoMargem[hidden] { display:none !important; }
     .filament-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,.7fr); gap:18px; }
     .profile-list { display:grid; gap:10px; margin-top:16px; }
     .profile-item { display:flex; justify-content:space-between; align-items:center; gap:14px; border:1px solid var(--line); background:var(--panel-2); padding:13px; }
@@ -79,6 +79,28 @@
     .history { display:grid; gap:9px; max-height:320px; overflow:auto; } .history-empty { color:var(--muted); border:1px dashed var(--line); padding:17px; text-align:center; font-size:13px; }
     .history-item { display:flex; align-items:center; justify-content:space-between; gap:15px; background:#141814; border:1px solid var(--line); padding:12px; } .history-item .name { font-weight:600; } .history-item small { display:block; color:var(--muted); font:11px 'DM Mono',monospace; margin-top:3px; } .history-item strong { color:var(--lime); font:500 14px 'DM Mono',monospace; white-space:nowrap; }
     .footer-note { color:var(--muted); font-size:11px; margin-top:18px; line-height:1.55; } .footer-note code { color:var(--cyan); font-family:'DM Mono',monospace; }
+    .mode-seg { display:flex; gap:0; border:1px solid var(--line); border-radius:3px; overflow:hidden; }
+    .mode-seg button { flex:1; background:#111510; color:var(--muted); border:0; border-radius:0; border-right:1px solid var(--line); padding:12px 10px; }
+    .mode-seg button:last-child { border-right:0; }
+    .mode-seg button[aria-pressed="true"] { background:var(--lime); color:#101310; }
+    .compare-banner { margin-top:18px; border:1px solid var(--line); background:rgba(214,243,106,.04); padding:16px 16px 14px; }
+    .compare-banner h3 { font:700 18px/1 'Barlow Condensed',sans-serif; text-transform:uppercase; letter-spacing:.04em; margin:0 0 12px; }
+    .compare-cols { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .compare-col { background:var(--panel-2); border:1px solid var(--line); padding:12px 14px; }
+    .compare-col .lbl { color:var(--muted); font:500 10px 'DM Mono',monospace; text-transform:uppercase; letter-spacing:.1em; }
+    .compare-col strong { display:block; font:800 32px/1 'Barlow Condensed',sans-serif; margin-top:6px; letter-spacing:-.03em; }
+    .compare-col.filamento strong { color:var(--orange); }
+    .compare-col.real strong { color:var(--lime); }
+    .compare-meta { margin-top:12px; color:var(--muted); font-size:12px; line-height:1.5; }
+    .compare-meta b { color:var(--ink); font:500 13px 'DM Mono',monospace; }
+    .kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px; margin-top:14px; }
+    .kpi { background:var(--panel-2); border:1px solid var(--line); padding:10px 12px; }
+    .kpi .lbl { color:var(--muted); font:500 10px 'DM Mono',monospace; text-transform:uppercase; letter-spacing:.08em; }
+    .kpi b { display:block; margin-top:4px; font:500 14px 'DM Mono',monospace; color:var(--ink); }
+    .formula-note { color:var(--muted); font-size:11px; margin-top:12px; line-height:1.55; }
+    .formula-note code { color:var(--cyan); font-family:'DM Mono',monospace; font-size:10px; }
+    @media(max-width:560px) { .compare-cols { grid-template-columns:1fr; } }
+
     .info-note { background:rgba(214,243,106,.06); border-left:2px solid var(--lime); padding:12px 14px; color:var(--muted); font-size:12px; margin-bottom:18px; display:flex; justify-content:space-between; gap:16px; align-items:center; } .info-note strong { color:var(--ink); display:block; margin-bottom:3px; } .info-note output { color:var(--lime); font:500 14px 'DM Mono',monospace; white-space:nowrap; }
     .line-list { display:grid; gap:8px; margin-top:12px; }
     .line-row { display:grid; grid-template-columns:minmax(0,1fr) 90px 130px auto; gap:8px; align-items:end; }
@@ -185,10 +207,18 @@
 <section class="panel"><div class="panel-heading"><h2>02 — Resultado por peça</h2></div><p id="error" role="alert" class="hint err"></p>
 <div class="fields"><div class="hero-result" style="margin:0"><div>Sem mão de obra</div><strong class="price" id="raw">—</strong></div><div class="hero-result" style="margin:0"><div>Com mão de obra</div><strong class="price" id="withLabor">—</strong></div></div>
 <div id="summary" class="hint"></div><div id="breakdown" class="breakdown"></div>
+<div id="compareFilamento" class="compare-banner" hidden></div>
 <p class="footer-note">A página é o único lugar que calcula; a planilha guarda os valores calculados aqui. A reserva de falha é o fator de tentativas 1/(1 − f) sobre material, energia, desgaste e custos fixos. Embalagem, impostos e taxas entram no preço de venda.</p></section>
 <section class="panel" id="vendaPanel"><div class="panel-heading"><h2>Preço de venda</h2></div>
-<div class="fields"><div class="field"><label for="markupRange">Markup sobre o custo</label><input id="markupRange" type="range" min="0" max="300" step="5" value="30" style="padding:0;accent-color:var(--lime)"></div>
+<div class="field wide" style="margin-bottom:16px"><label id="precoModoLabel">Como calcular o preço</label>
+<div class="mode-seg" role="radiogroup" aria-labelledby="precoModoLabel">
+<button type="button" id="modoMarkup" aria-pressed="true">Markup sobre o custo</button>
+<button type="button" id="modoMargem" aria-pressed="false">Margem líquida desejada</button>
+</div></div>
+<div id="blocoMarkup" class="fields"><div class="field"><label for="markupRange">Markup sobre o custo</label><input id="markupRange" type="range" min="0" max="300" step="5" value="30" style="padding:0;accent-color:var(--lime)"></div>
 <div class="field"><label for="markupPct">Markup (%)</label><div class="unit"><input id="markupPct" type="number" min="0" step="any" value="30"><span>%</span></div></div></div>
+<div id="blocoMargem" class="fields" hidden><div class="field"><label for="margemRange">Margem líquida desejada</label><input id="margemRange" type="range" min="0" max="90" step="1" value="30" style="padding:0;accent-color:var(--lime)"></div>
+<div class="field"><label for="margemPct">Margem líquida (%)</label><div class="unit"><input id="margemPct" type="number" min="0" max="99" step="any" value="30"><span>%</span></div></div></div>
 <p class="section-label">Taxas e embalagem (opcionais)</p>
 <div class="fields">
 <div class="field"><label for="embalagemRs">Embalagem por peça</label><div class="unit"><input id="embalagemRs" type="number" min="0" step="any" value="0"><span>R$</span></div></div>
@@ -198,8 +228,10 @@
 <div class="field"><label for="impostoPct">Impostos</label><div class="unit"><input id="impostoPct" type="number" min="0" step="any" value="0"><span>%</span></div></div>
 </div>
 <div class="hero-result" style="margin:18px 0 0"><div>Preço de venda</div><strong class="price" id="precoVenda">—</strong><div class="sub" id="precoSemMo"></div></div>
+<div id="vendaKpis" class="kpi-grid" hidden></div>
+<p class="formula-note" id="vendaFormula"></p>
 <div class="breakdown" id="vendaInfo"></div>
-<p class="hint">O markup incide sobre o custo com mão de obra. Depois a página soma embalagem e taxa fixa e divide por (1 − taxas percentuais). Com todas as taxas em zero, o preço é o custo mais o markup. A margem efetiva é o lucro dividido pelo preço final. Ex.: markup de 30% e taxas zero = margem de 23,1%.</p></section>
+<p class="hint">O modo padrão é o markup sobre o custo com mão de obra — o mesmo de antes. Depois a página soma embalagem e taxa fixa e divide por (1 − taxas percentuais). A margem líquida é o lucro dividido pelo preço final. Ex.: markup de 30% e taxas zero = margem de 23,1%. No modo de margem, o preço é calculado para o lucro já ser essa porcentagem do preço, depois das taxas percentuais.</p></section>
 <section class="panel" id="savePanel"><div class="panel-heading"><h2>03 — Salvar peça</h2></div>
 <p class="hint">Salva na planilha os custos calculados acima, o markup, o preço de venda e os parâmetros usados.</p>
 <div class="fields">
@@ -234,7 +266,7 @@
 const API_URL='https://script.google.com/macros/s/AKfycbzvTJXCRwL-m22dl2y0iEdw6n7qt-afL95FLyeF4F1KAqgFfyTQKVgwEuCOuZqwNarSkA/exec';
 const KEY_LS='lumiChave',TAB_LS='lumiAba',PAR_SS='lumiParams';
 const $=id=>document.getElementById(id);
-const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&','<':'<','>':'>','"':'"',"'":'&#39;'}[c]));
 const money=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const numBR=v=>{const t=String(v??'').trim().replace(/\s/g,'');if(t==='')return NaN;if(t.includes(','))return Number(t.replace(/\./g,'').replace(',','.'));if(/^\d{1,3}(\.\d{3})+$/.test(t))return Number(t.replace(/\./g,''));return Number(t);};
 const FIXOS=['kwh','potencia_w','impressora_rs','upgrades_rs','vida_util_h','fixos_mensais_rs','horas_produtivas_mes','taxa_falha','mao_obra_rs_h'];
@@ -255,6 +287,22 @@ function precoDeVenda(custo,markupPct,taxas){
  const antes=custo*(1+m/100),fixosTaxa=t.embalagem_rs+t.taxa_fixa_venda_rs,preco=(antes+fixosTaxa)/(1-pct),taxas_pct_rs=preco*pct;
  const lucro=preco-custo-fixosTaxa-taxas_pct_rs,margem=preco>0?lucro/preco*100:0;
  return Object.assign({antes,preco,pct:pct*100,taxas_pct_rs,taxas_rs:fixosTaxa+taxas_pct_rs,lucro,margem},t);
+}
+function precoPorMargem(custo,margemPct,taxas){
+ const x=Number(margemPct);if(!Number.isFinite(x)||x<0)throw Error('Informe uma margem válida (0 ou mais).');
+ const t=taxasDe(taxas),pct=(t.taxa_marketplace_pct+t.taxa_cartao_pct+t.imposto_pct)/100;
+ const den=1-x/100-pct;
+ if(den<=0)throw Error('A margem desejada mais as taxas percentuais (marketplace, cartão e imposto) precisa ser menor que 100%.');
+ const fixosTaxa=t.embalagem_rs+t.taxa_fixa_venda_rs,preco=(custo+fixosTaxa)/den,taxas_pct_rs=preco*pct;
+ const lucro=preco-custo-fixosTaxa-taxas_pct_rs,margem=preco>0?lucro/preco*100:0;
+ const antes=preco*(1-pct)-fixosTaxa;
+ const markup=custo>0?(antes/custo-1)*100:0;
+ return Object.assign({antes,preco,pct:pct*100,taxas_pct_rs,taxas_rs:fixosTaxa+taxas_pct_rs,lucro,margem,markup},t);
+}
+function custoRealPeca(r,taxas){
+ const t=taxasDe(taxas);
+ const embalagem=t.embalagem_rs,custo_producao=r.custo_com_mo,custo_real=custo_producao+embalagem;
+ return {material:r.custo_material,custo_producao,embalagem,custo_real,diferenca:custo_real-r.custo_material};
 }
 function calcPeca(inp,P){
  const n=k=>{const v=Number(inp[k]);if(!Number.isFinite(v)||v<0)throw Error('Use somente números válidos e não negativos.');return v;};
@@ -447,7 +495,7 @@ function render(){if(!params)return;const P=mapaParams(params);try{aplicarTaxasS
  let o=row('Componente / por peça','Sem mão de obra','Com mão de obra');
  for(const [k,l] of [['custo_material','Material + desperdício'],['custo_energia','Energia'],['custo_desgaste','Desgaste da máquina'],['custo_fixos','Rateio de custos fixos'],['reserva_falha',rotuloReserva(r.taxa_falha)]])o+=row(l,money(r[k]),money(r[k]));
  o+=row('Preparação + acabamento',money(0),money(r.custo_mao_obra))+row('Custo total por peça',money(r.custo_sem_mo),money(r.custo_com_mo));$('breakdown').innerHTML=o;renderVenda();
-}catch(e){ultimo=null;renderVenda();$('error').textContent=e.message;$('raw').textContent='—';$('withLabor').textContent='—';$('summary').textContent='';$('breakdown').innerHTML='';$('pesoFonte').innerHTML=/peso|comprimento|placa/i.test(e.message)?`<b>${esc(e.message)}</b>`:'';}}
+}catch(e){ultimo=null;renderVenda();$('error').textContent=e.message;$('raw').textContent='—';$('withLabor').textContent='—';$('summary').textContent='';$('breakdown').innerHTML='';const cf=$('compareFilamento');if(cf){cf.hidden=true;cf.innerHTML='';}$('pesoFonte').innerHTML=/peso|comprimento|placa/i.test(e.message)?`<b>${esc(e.message)}</b>`:'';}}
 
 // ---- G-code na calculadora ----
 let gcodeInfo=null;
@@ -488,28 +536,119 @@ const dz=$('gcodeDrop');['dragenter','dragover'].forEach(t=>dz.addEventListener(
 ['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('drag');}));
 dz.addEventListener('drop',e=>receberArquivo(e.dataTransfer.files[0]));
 
-// ---- preço de venda (markup) ----
+// ---- preço de venda (markup padrão; margem líquida é opcional) ----
 const MK_LS='lumiMarkup';
+let precoModo='markup'; // padrão: mesmo comportamento de antes
 function markup(){const v=numBR($('markupPct').value);return Number.isFinite(v)&&v>=0?v:NaN;}
+function margemAlvo(){const v=numBR($('margemPct').value);return Number.isFinite(v)&&v>=0?v:NaN;}
 function precoCom(r,m){return precoDeVenda(r.custo_com_mo,m,taxasDaTela()).preco;}
-function renderVenda(){const m=markup(),r=ultimo;if(!r||!Number.isFinite(m)){$('precoVenda').textContent='—';$('precoSemMo').textContent=Number.isFinite(m)?'':'Informe um markup válido (0 ou mais).';$('vendaInfo').innerHTML='';return;}
- let taxas,com,sem;try{taxas=taxasDaTela();com=precoDeVenda(r.custo_com_mo,m,taxas);sem=precoDeVenda(r.custo_sem_mo,m,taxas);}catch(e){$('precoVenda').textContent='—';$('precoSemMo').textContent=e.message;$('vendaInfo').innerHTML='';return;}
- const lucroSemMo=com.antes-r.custo_sem_mo;
- $('precoVenda').textContent=money(com.preco);$('precoSemMo').textContent=`Sem mão de obra: ${money(sem.preco)} · Antes das taxas: ${money(com.antes)}`;
- const row=(l,a)=>`<div class="breakdown-row"><span>${l}</span><div class="cols"><strong>${a}</strong></div></div>`;
- $('vendaInfo').innerHTML=row('Markup sobre o custo',fmtNum(m)+'%')+row('Preço antes das taxas',money(com.antes))+row('Embalagem',money(com.embalagem_rs))+row('Taxa fixa de venda',money(com.taxa_fixa_venda_rs))+row(`Taxas sobre o preço (marketplace ${fmtNum(com.taxa_marketplace_pct)}% + cartão ${fmtNum(com.taxa_cartao_pct)}% + imposto ${fmtNum(com.imposto_pct)}%)`,money(com.taxas_pct_rs))+row('Preço final',money(com.preco))+row('Margem efetiva sobre a venda',fmtNum(com.margem.toFixed(1))+'%')+row('Lucro por peça',money(com.lucro))+row('Lucro por peça se não contar mão de obra',money(lucroSemMo));
- const sp=$('sPreco');if(!sp.dataset.manual)sp.value=(Math.round(com.preco*100)/100).toFixed(2);}
+function setPrecoModo(modo){
+ precoModo=modo==='margem'?'margem':'markup';
+ $('modoMarkup').setAttribute('aria-pressed',precoModo==='markup'?'true':'false');
+ $('modoMargem').setAttribute('aria-pressed',precoModo==='margem'?'true':'false');
+ $('blocoMarkup').hidden=precoModo!=='markup';
+ $('blocoMargem').hidden=precoModo!=='margem';
+ renderVenda();
+}
+function pintarCompare(r,taxas,venda){
+ const el=$('compareFilamento');if(!el)return;
+ if(!r){el.hidden=true;el.innerHTML='';return;}
+ const c=custoRealPeca(r,taxas||{});
+ const mat=c.material,real=c.custo_real,dif=c.diferenca;
+ const pctMat=mat>0?dif/mat*100:null;
+ const pctReal=real>0?dif/real*100:null;
+ const hora=venda&&r.horas>0?venda.lucro/r.horas:null;
+ const embTxt=c.embalagem>0?` O custo real soma o custo com mão de obra (${money(c.custo_producao)}) e a embalagem (${money(c.embalagem)}).`:' O custo real é o custo com mão de obra (material, energia, desgaste, fixos, reserva de falha e mão de obra). A embalagem está zerada.';
+ let meta=`Diferença: <b>${money(dif)}</b> a mais que o filamento`;
+ if(pctMat!=null)meta+=` (<b>${fmtNum(pctMat.toFixed(0))}%</b> além do material`;
+ if(pctReal!=null)meta+=`, ou <b>${fmtNum(pctReal.toFixed(0))}%</b> do custo real)`;
+ else if(pctMat!=null)meta+=')';
+ meta+='.';
+ if(hora!=null)meta+=` Lucro por hora de máquina: <b>${money(hora)}/h</b> (${fmtNum((r.horas*60).toFixed(2))} min de impressão).`;
+ else if(venda&&!(r.horas>0))meta+=' Informe o tempo de impressão para ver o lucro por hora de máquina.';
+ el.hidden=false;
+ el.innerHTML=`<h3>Só o filamento vs custo real</h3>
+<div class="compare-cols"><div class="compare-col filamento"><div class="lbl">Se eu cobrasse só o filamento</div><strong>${money(mat)}</strong></div>
+<div class="compare-col real"><div class="lbl">Custo real da peça</div><strong>${money(real)}</strong></div></div>
+<p class="compare-meta">${meta}${embTxt}</p>`;
+}
+function renderVenda(){
+ const r=ultimo,kpis=$('vendaKpis'),form=$('vendaFormula');
+ const limpar=msg=>{
+  $('precoVenda').textContent='—';$('precoSemMo').textContent=msg||'';
+  $('vendaInfo').innerHTML='';if(kpis){kpis.hidden=true;kpis.innerHTML='';}if(form)form.textContent='';
+  pintarCompare(r,null,null);
+ };
+ if(!r){limpar('');return;}
+ const modo=precoModo;
+ let taxas,com,sem,equiv,alvo;
+ try{
+  taxas=taxasDaTela();
+  if(modo==='margem'){
+   alvo=margemAlvo();
+   if(!Number.isFinite(alvo)){limpar('Informe uma margem válida (0 ou mais).');return;}
+   com=precoPorMargem(r.custo_com_mo,alvo,taxas);
+   sem=precoPorMargem(r.custo_sem_mo,alvo,taxas);
+   equiv=precoDeVenda(r.custo_com_mo,alvo,taxas); // mesmo X% como markup
+  }else{
+   alvo=markup();
+   if(!Number.isFinite(alvo)){limpar('Informe um markup válido (0 ou mais).');return;}
+   com=precoDeVenda(r.custo_com_mo,alvo,taxas);
+   sem=precoDeVenda(r.custo_sem_mo,alvo,taxas);
+   try{equiv=precoPorMargem(r.custo_com_mo,alvo,taxas);}catch(eq){equiv={erro:eq.message};}
+  }
+ }catch(e){limpar(e.message);return;}
+ const lucroSemMo=modo==='markup'?com.antes-r.custo_sem_mo:sem.lucro;
+ $('precoVenda').textContent=money(com.preco);
+ $('precoSemMo').textContent=`Sem mão de obra: ${money(sem.preco)} · Antes das taxas: ${money(com.antes)}`;
+ const row=(l,a,cls='')=>`<div class="breakdown-row${cls?` ${cls}`:''}"><span>${l}</span><div class="cols"><strong>${a}</strong></div></div>`;
+ let info=row('Custo da peça (com mão de obra)',money(r.custo_com_mo))+row('Preço de venda',money(com.preco),'price')+row('Markup sobre o custo',fmtNum((modo==='margem'?com.markup:alvo).toFixed(1))+'%')+row('Margem sobre a venda',fmtNum(com.margem.toFixed(1))+'%')+row('Lucro por peça',money(com.lucro),'good');
+ info+=row('Preço antes das taxas',money(com.antes))+row('Embalagem',money(com.embalagem_rs))+row('Taxa fixa de venda',money(com.taxa_fixa_venda_rs))+row(`Taxas sobre o preço (marketplace ${fmtNum(com.taxa_marketplace_pct)}% + cartão ${fmtNum(com.taxa_cartao_pct)}% + imposto ${fmtNum(com.imposto_pct)}%)`,money(com.taxas_pct_rs))+row('Lucro por peça se não contar mão de obra',money(lucroSemMo));
+ if(equiv&&equiv.erro){info+=row('Preço equivalente (mesmo percentual como margem líquida)','Indisponível: '+equiv.erro);}
+ else if(modo==='markup'&&equiv){info+=row(`Se ${fmtNum(alvo)}% fosse margem líquida (não markup)`,money(equiv.preco));}
+ else if(modo==='margem'&&equiv){info+=row(`Se ${fmtNum(alvo)}% fosse markup sobre o custo`,money(equiv.preco));}
+ $('vendaInfo').innerHTML=info;
+ if(kpis){
+  kpis.hidden=false;
+  kpis.innerHTML=`<div class="kpi"><div class="lbl">Custo</div><b>${money(r.custo_com_mo)}</b></div>
+<div class="kpi"><div class="lbl">Preço de venda</div><b>${money(com.preco)}</b></div>
+<div class="kpi"><div class="lbl">Markup sobre o custo</div><b>${fmtNum((modo==='margem'?com.markup:alvo).toFixed(1))}%</b></div>
+<div class="kpi"><div class="lbl">Margem sobre a venda</div><b>${fmtNum(com.margem.toFixed(1))}%</b></div>
+<div class="kpi"><div class="lbl">Lucro</div><b>${money(com.lucro)}</b></div>`;
+ }
+ if(form){
+  const expl=`Markup é lucro dividido pelo custo; margem é lucro dividido pelo preço. Por isso 30% de markup dão cerca de 23,1% de margem (30 ÷ 130), com taxas zeradas.`;
+  if(modo==='margem')form.innerHTML=`Fórmula deste modo: <code>preço = (custo + embalagem + taxa fixa) ÷ (1 − margem% − taxas%)</code>. O lucro já é a margem vezes o preço, depois das taxas percentuais. ${expl}`;
+  else form.innerHTML=`Fórmula deste modo (a de sempre): <code>preço = (custo × (1 + markup%) + embalagem + taxa fixa) ÷ (1 − taxas%)</code>. O lucro em reais é o custo vezes o markup; a margem (lucro ÷ preço) fica menor. ${expl}`;
+ }
+ pintarCompare(r,taxas,com);
+ const sp=$('sPreco');if(!sp.dataset.manual)sp.value=(Math.round(com.preco*100)/100).toFixed(2);
+}
 function setMarkup(v,salvar){$('markupPct').value=v;const n=numBR(v);if(Number.isFinite(n))$('markupRange').value=Math.min(300,Math.max(0,n));if(salvar&&Number.isFinite(n)&&n>=0)localStorage.setItem(MK_LS,String(n));renderVenda();}
+function setMargem(v){$('margemPct').value=v;const n=numBR(v);if(Number.isFinite(n))$('margemRange').value=Math.min(90,Math.max(0,n));renderVenda();}
 $('markupRange').addEventListener('input',e=>setMarkup(e.target.value,true));
 $('markupPct').addEventListener('input',e=>setMarkup(e.target.value,true));
+$('margemRange').addEventListener('input',e=>setMargem(e.target.value));
+$('margemPct').addEventListener('input',e=>setMargem(e.target.value));
+$('modoMarkup').addEventListener('click',()=>setPrecoModo('markup'));
+$('modoMargem').addEventListener('click',()=>setPrecoModo('margem'));
 $('sPreco').addEventListener('input',e=>{e.target.dataset.manual=e.target.value===''?'':'1';if(e.target.value==='')renderVenda();});
 function markupInicial(){const ls=localStorage.getItem(MK_LS);if(ls!==null)return ls;const P=params?mapaParams(params):{};return Number.isFinite(P.markup_padrao)?String(P.markup_padrao):'30';}
 CALC_IDS.forEach(k=>{$(k).addEventListener('input',render);$(k).addEventListener('change',render);});
 TAXA_IDS.forEach(([,id])=>{$(id).addEventListener('input',e=>{e.target.dataset.manual='1';render();});});
 
-function precoSalvo(){const m=markup();if(!Number.isFinite(m))throw Error('Informe um markup válido (0 ou mais) antes de salvar.');
+function precoSalvo(){
  const manual=$('sPreco').dataset.manual==='1';
- const v=manual?numBR($('sPreco').value):Math.round(precoCom(ultimo,m)*100)/100;
+ let m,precoCalc;
+ if(precoModo==='margem'){
+  const alvo=margemAlvo();if(!Number.isFinite(alvo))throw Error('Informe uma margem válida (0 ou mais) antes de salvar.');
+  const calc=precoPorMargem(ultimo.custo_com_mo,alvo,taxasDaTela());
+  m=calc.markup;precoCalc=calc.preco;
+ }else{
+  m=markup();if(!Number.isFinite(m))throw Error('Informe um markup válido (0 ou mais) antes de salvar.');
+  precoCalc=precoCom(ultimo,m);
+ }
+ const v=manual?numBR($('sPreco').value):Math.round(precoCalc*100)/100;
  if(!Number.isFinite(v)||v<0)throw Error('Preço de venda inválido.');
  return {markup:m,preco:Math.round(v*100)/100};}
 async function salvar(){const msg=$('saveMsg');try{const nome=$('sNome').value.trim();if(!nome)throw Error('Informe o nome da peça.');render();if(!ultimo)throw Error('Corrija o cálculo antes de salvar.');

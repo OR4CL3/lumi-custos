@@ -17,8 +17,8 @@ const context = {
 context.window = context;
 context.globalThis = context;
 vm.createContext(context);
-vm.runInContext(script.slice(0, cut) + '\nglobalThis.__api={calcPeca,precoDeVenda,parseGcode,agregarPlacas,rotuloReserva,taxasDe};', context);
-const {calcPeca, precoDeVenda, parseGcode, agregarPlacas, rotuloReserva} = context.__api;
+vm.runInContext(script.slice(0, cut) + '\nglobalThis.__api={calcPeca,precoDeVenda,precoPorMargem,custoRealPeca,parseGcode,agregarPlacas,rotuloReserva,taxasDe};', context);
+const {calcPeca, precoDeVenda, precoPorMargem, custoRealPeca, parseGcode, agregarPlacas, rotuloReserva} = context.__api;
 
 const fails = [];
 function assert(cond, msg) { if (!cond) fails.push(msg); }
@@ -134,7 +134,57 @@ assert(/id="finishMinutesPerPiece"[^>]*value="5"/.test(html), 'acabamento padrã
 assert(/id="length"[^>]*value=""/.test(html), 'comprimento ainda tem valor padrão');
 assert(/id="embalagemRs"/.test(html) && /id="taxaMarketplace"/.test(html) && /id="impostoPct"/.test(html), 'faltam campos de taxa');
 
+// Placa (peça de venda): 131,34 g · 7h03m34s · sem mão de obra · PLA R$ 160/kg
+const Pplaca = {
+  PLA: 160, kwh: 1.173, potencia_w: 180, impressora_rs: 4000, upgrades_rs: 0,
+  vida_util_h: 5000, fixos_mensais_rs: 250, horas_produtivas_mes: 176,
+  taxa_falha: 0.1, mao_obra_rs_h: 31.25,
+};
+const placaInp = {
+  material: 'PLA', weight: '131.34', length: '', waste: '0', diameter: '1.75', density: '1.24',
+  printHours: '7', printMinutes: String(3 + 34 / 60), quantity: '1',
+  plateHandlingMinutes: '0', finishMinutesPerPiece: '0', plates: 1,
+};
+const placa = calcPeca(placaInp, Pplaca);
+const placaPreco = precoDeVenda(placa.custo_com_mo, 30, zeros);
+assert(near(placa.custo_mao_obra, 0), 'a placa com acabamento 0 não deveria ter mão de obra');
+assert(near(placa.custo_sem_mo, placa.custo_com_mo), 'sem mão de obra, os dois custos da placa deveriam ser iguais');
+assert(near(Math.round(placa.custo_com_mo * 100) / 100, 42.42), `custo da placa deveria ser R$ 42,42, veio ${placa.custo_com_mo}`);
+assert(near(Math.round(placaPreco.preco * 100) / 100, 55.15), `markup 30% da placa deveria ser R$ 55,15, veio ${placaPreco.preco}`);
+assert(near(placaPreco.preco, placa.custo_com_mo * 1.3), 'na placa, taxas zero não reproduzem custo × 1,30');
+assert(near(placaPreco.margem, 30 / 130 * 100), 'margem da placa com markup 30% e taxas zero deveria ser 23,1%');
+
+const realPlaca = custoRealPeca(placa, zeros);
+assert(near(realPlaca.material, 131.34 / 1000 * 160), 'filamento da placa divergiu');
+assert(near(realPlaca.custo_real, placa.custo_com_mo), 'custo real sem embalagem deveria ser o custo com mão de obra');
+assert(near(realPlaca.diferenca, placa.custo_com_mo - realPlaca.material), 'diferença filamento vs real divergiu');
+const realComEmb = custoRealPeca(placa, {...zeros, embalagem_rs: 4});
+assert(near(realComEmb.custo_real, placa.custo_com_mo + 4), 'custo real não somou a embalagem');
+
+const margem30 = precoPorMargem(placa.custo_com_mo, 30, zeros);
+assert(near(margem30.preco, placa.custo_com_mo / 0.7), 'margem 30% sem taxas deveria ser custo / 0,7');
+assert(near(margem30.margem, 30), 'margem efetiva não fechou em 30%');
+assert(near(margem30.lucro, margem30.preco * 0.3), 'lucro da margem 30% não é 30% do preço');
+assert(margem30.preco > placaPreco.preco, 'o preço com 30% de margem deveria ser maior que o de 30% de markup');
+const volta = precoDeVenda(placa.custo_com_mo, margem30.markup, zeros);
+assert(near(volta.preco, margem30.preco), 'o markup equivalente não reproduz o preço da margem');
+
+const margemComTaxa = precoPorMargem(100, 30, {embalagem_rs: 2, taxa_fixa_venda_rs: 3, taxa_marketplace_pct: 10, taxa_cartao_pct: 5, imposto_pct: 5});
+assert(near(margemComTaxa.preco, 105 / 0.5) && near(margemComTaxa.lucro, 105 / 0.5 * 0.3), 'fórmula da margem com taxas divergiu');
+assert(near(margemComTaxa.margem, 30), 'margem alvo 30% com taxas não fechou');
+const markupVolta = precoDeVenda(100, margemComTaxa.markup, {embalagem_rs: 2, taxa_fixa_venda_rs: 3, taxa_marketplace_pct: 10, taxa_cartao_pct: 5, imposto_pct: 5});
+assert(near(markupVolta.preco, margemComTaxa.preco), 'markup equivalente com taxas não reproduz o preço');
+
+let margemThrew = false;
+try { precoPorMargem(100, 30, {...zeros, imposto_pct: 80}); } catch (e) { margemThrew = /100%/.test(e.message); }
+assert(margemThrew, 'margem 30% + imposto 80% deveria avisar em vez de calcular');
+
+assert(/id="modoMarkup"/.test(html) && /id="modoMargem"/.test(html), 'faltam os botões de modo de preço');
+assert(/id="blocoMargem"[^>]*hidden/.test(html) || /id="blocoMargem" class="fields" hidden/.test(html), 'o bloco de margem deveria nascer oculto');
+assert(/let precoModo='markup'/.test(html), 'o modo padrão não é markup');
+
 const linhas = [
+
   ['Material', old.custo_material],
   ['Energia', old.custo_energia],
   ['Desgaste', old.custo_desgaste],
@@ -163,4 +213,5 @@ if (fails.length) {
   for (const f of fails) console.error(' - ' + f);
   process.exit(1);
 }
+console.log('Placa 131,34 g / 7h03m34s / sem MO: custo ' + br(Math.round(placa.custo_com_mo * 100) / 100) + ' · markup 30% ' + br(Math.round(placaPreco.preco * 100) / 100) + ' · margem 30% ' + br(Math.round(margem30.preco * 100) / 100));
 console.log('\nOK');
