@@ -119,6 +119,9 @@
     .breakdown-row.price { color:var(--ink); } .breakdown-row.price strong { color:var(--lime); }
     .breakdown-row.good strong { color:var(--lime); } .breakdown-row.bad strong { color:var(--danger); }
     .breakdown-sep { height:14px; }
+    .bloco-head { display:flex; justify-content:space-between; gap:14px; padding:14px 0 8px; border-bottom:1px solid var(--line); color:var(--lime); font:600 12px 'DM Mono',monospace; text-transform:uppercase; letter-spacing:.06em; } .bloco-head strong { color:var(--lime); font:600 14px 'DM Mono',monospace; }
+    .breakdown-row.sub { padding-left:16px; color:var(--muted); font-size:12px; } .breakdown-row.piso { color:var(--cyan); border-bottom:1px dashed var(--line); } .breakdown-row.piso strong { color:var(--cyan); }
+    .breakdown-row.total-geral { color:var(--lime); font-weight:700; border-top:1px solid var(--lime-dark); margin-top:10px; padding-top:14px; border-bottom:0; } .breakdown-row.total-geral strong { color:var(--lime); font-size:16px; }
     .market-box { border-top:1px solid var(--line); margin-top:18px; padding-top:16px; }
     @media(max-width:560px) { .line-row,.line-row.fixed,.line-row.kit { grid-template-columns:1fr 1fr; } .line-head { display:none; } }
     .toast { position:fixed; right:20px; bottom:20px; background:var(--lime); color:#101310; padding:13px 17px; border-radius:3px; font:600 12px 'DM Mono',monospace; box-shadow:var(--shadow); transform:translateY(20px); opacity:0; pointer-events:none; transition:.25s; z-index:5; } .toast.show { transform:translateY(0); opacity:1; }
@@ -331,6 +334,11 @@ function calcPeca(inp,P){
  FIXOS.forEach(k=>parametros_usados[k]=P[k]);
  return {gramas,horas,min_mao_obra,quantity:q,placas:placasRaw,pecas,fonte_peso,gramas_filamento:gFilamento,gramas_mesa:gMesa,custo_material,custo_energia,custo_desgaste,custo_fixos,base,reserva_falha,custo_sem_mo,custo_mao_obra,custo_com_mo:custo_sem_mo+custo_mao_obra,parametros_usados,taxa_falha:P.taxa_falha};
 }
+// Só reorganiza os mesmos números de calcPeca em 4 blocos (não muda nenhum resultado).
+function blocosCusto(r){
+ const direto=r.custo_material+r.custo_energia,operacao=r.custo_desgaste+r.custo_fixos+r.reserva_falha;
+ return {material:r.custo_material,energia:r.custo_energia,direto,desgaste:r.custo_desgaste,fixos:r.custo_fixos,reserva:r.reserva_falha,operacao,piso:direto+operacao,mao_obra:r.custo_mao_obra,total:direto+operacao+r.custo_mao_obra};
+}
 // ==== FIM DO MOTOR ====
 
 
@@ -491,10 +499,15 @@ function render(){if(!params)return;const P=mapaParams(params);try{aplicarTaxasS
  const pecasTxt=r.pecas===1?'1 peça':r.pecas+' peças';
  const fonteCurta=r.fonte_peso==='comprimento'?'fonte: comprimento do filamento':'fonte: peso informado';
  $('summary').innerHTML=`Por peça: <b>${esc(fmtNum(+r.gramas.toFixed(3)))} g</b> · ${esc(fmtNum(+(r.horas*60).toFixed(2)))} min de impressão · ${esc(fmtNum(+r.min_mao_obra.toFixed(2)))} min de mão de obra · <b>${esc(textoPlacas(r))}</b> · ${esc(pecasTxt)} no lote · ${esc(fonteCurta)}${htmlFilamentos(gcodeInfo?.r?.usadas)}`;
- const row=(l,a,b)=>`<div class="breakdown-row"><span>${l}</span><div class="cols"><strong>${a}</strong><strong>${b}</strong></div></div>`;
- let o=row('Componente / por peça','Sem mão de obra','Com mão de obra');
- for(const [k,l] of [['custo_material','Material + desperdício'],['custo_energia','Energia'],['custo_desgaste','Desgaste da máquina'],['custo_fixos','Rateio de custos fixos'],['reserva_falha',rotuloReserva(r.taxa_falha)]])o+=row(l,money(r[k]),money(r[k]));
- o+=row('Preparação + acabamento',money(0),money(r.custo_mao_obra))+row('Custo total por peça',money(r.custo_sem_mo),money(r.custo_com_mo));$('breakdown').innerHTML=o;renderVenda();
+ const b=blocosCusto(r);
+ const rw=(l,v,cls='')=>`<div class="breakdown-row${cls?' '+cls:''}"><span>${l}</span><div class="cols"><strong>${money(v)}</strong></div></div>`;
+ const hd=(l,v)=>`<div class="bloco-head"><span>${l}</span><strong>${money(v)}</strong></div>`;
+ let o=hd('1 · Custo direto (sai do bolso)',b.direto)+rw('Material + desperdício',b.material,'sub')+rw('Energia',b.energia,'sub');
+ o+=hd('2 · Custo da operação (máquina e estrutura)',b.operacao)+rw('Desgaste da máquina',b.desgaste,'sub')+rw('Rateio de custos fixos',b.fixos,'sub')+rw(rotuloReserva(r.taxa_falha),b.reserva,'sub');
+ o+=rw('Direto + operação (piso sem pagar mão de obra)',b.piso,'piso');
+ o+=hd('3 · Mão de obra',b.mao_obra)+rw('Preparação + acabamento',b.mao_obra,'sub');
+ o+=rw('4 · Custo total por peça (1 + 2 + 3)',b.total,'total-geral');
+ $('breakdown').innerHTML=o;renderVenda();
 }catch(e){ultimo=null;renderVenda();$('error').textContent=e.message;$('raw').textContent='—';$('withLabor').textContent='—';$('summary').textContent='';$('breakdown').innerHTML='';const cf=$('compareFilamento');if(cf){cf.hidden=true;cf.innerHTML='';}$('pesoFonte').innerHTML=/peso|comprimento|placa/i.test(e.message)?`<b>${esc(e.message)}</b>`:'';}}
 
 // ---- G-code na calculadora ----
@@ -602,7 +615,7 @@ function renderVenda(){
  $('precoVenda').textContent=money(com.preco);
  $('precoSemMo').textContent=`Sem mão de obra: ${money(sem.preco)} · Antes das taxas: ${money(com.antes)}`;
  const row=(l,a,cls='')=>`<div class="breakdown-row${cls?` ${cls}`:''}"><span>${l}</span><div class="cols"><strong>${a}</strong></div></div>`;
- let info=row('Custo da peça (com mão de obra)',money(r.custo_com_mo))+row('Preço de venda',money(com.preco),'price')+row('Markup sobre o custo',fmtNum((modo==='margem'?com.markup:alvo).toFixed(1))+'%')+row('Margem sobre a venda',fmtNum(com.margem.toFixed(1))+'%')+row('Lucro por peça',money(com.lucro),'good');
+ let info=row('Custo total da peça (direto + operação + mão de obra)',money(r.custo_com_mo))+row(`Markup em cima do custo total (${fmtNum((modo==='margem'?com.markup:alvo).toFixed(1))}%) = margem/lucro antes das taxas`,money(com.antes-r.custo_com_mo),'good')+row('Preço de venda',money(com.preco),'price')+row('Markup sobre o custo',fmtNum((modo==='margem'?com.markup:alvo).toFixed(1))+'%')+row('Margem sobre a venda',fmtNum(com.margem.toFixed(1))+'%')+row('Lucro por peça',money(com.lucro),'good');
  info+=row('Preço antes das taxas',money(com.antes))+row('Embalagem',money(com.embalagem_rs))+row('Taxa fixa de venda',money(com.taxa_fixa_venda_rs))+row(`Taxas sobre o preço (marketplace ${fmtNum(com.taxa_marketplace_pct)}% + cartão ${fmtNum(com.taxa_cartao_pct)}% + imposto ${fmtNum(com.imposto_pct)}%)`,money(com.taxas_pct_rs))+row('Lucro por peça se não contar mão de obra',money(lucroSemMo));
  if(equiv&&equiv.erro){info+=row('Preço equivalente (mesmo percentual como margem líquida)','Indisponível: '+equiv.erro);}
  else if(modo==='markup'&&equiv){info+=row(`Se ${fmtNum(alvo)}% fosse margem líquida (não markup)`,money(equiv.preco));}
@@ -698,10 +711,17 @@ function fmtCampo(k,v){
  if(k==='min_mao_obra'){const n=celNum(v);return Number.isFinite(n)?fmtNum(n)+' min':esc(v);}
  return esc(v);
 }
+function resumo4Blocos(p){
+ const g=k=>celNum(p[k]);const m=g('custo_material'),e=g('custo_energia'),d=g('custo_desgaste'),f=g('custo_fixos'),rf=g('reserva_falha'),mo=g('custo_mao_obra');
+ if(![m,e,d,f,rf,mo].every(Number.isFinite))return '';
+ const b=blocosCusto({custo_material:m,custo_energia:e,custo_desgaste:d,custo_fixos:f,reserva_falha:rf,custo_mao_obra:mo});
+ const c=(t,v,w)=>`<div class="${w?'wide':''}"><small>${t}</small><b>${money(v)}</b></div>`;
+ return c('1 · Custo direto (material + energia)',b.direto)+c('2 · Custo da operação (desgaste + fixos + reserva de falha)',b.operacao)+c('Direto + operação (piso sem mão de obra)',b.piso)+c('3 · Mão de obra',b.mao_obra)+c('4 · Custo total (1 + 2 + 3)',b.total);
+}
 function pintarCampos(p){
  const ordem=Object.keys(ROTULO_PECA).filter(k=>k in p||k==='markup_pct'||k==='preco_venda');
  Object.keys(p).forEach(k=>{if(!ordem.includes(k))ordem.push(k);});
- $('modalCampos').innerHTML=ordem.map(k=>{const v=fmtCampo(k,p[k]);const wide=k==='parametros_usados'||k==='obs'||k==='link_arquivo'?' wide':'';return `<div class="${wide.trim()}"><small>${esc(ROTULO_PECA[k]||k)}</small><b>${v}</b></div>`;}).join('');
+ $('modalCampos').innerHTML=resumo4Blocos(p)+ordem.map(k=>{const v=fmtCampo(k,p[k]);const wide=k==='parametros_usados'||k==='obs'||k==='link_arquivo'?' wide':'';return `<div class="${wide.trim()}"><small>${esc(ROTULO_PECA[k]||k)}</small><b>${v}</b></div>`;}).join('');
 }
 function atualizarModal(){const p=pecaAberta;if(!p)return;const m=numBR($('modalMarkup').value),custo=celNum(p.custo_com_mo);
  if(!Number.isFinite(m)||m<0||!Number.isFinite(custo)){$('modalPreco').textContent='—';$('modalVenda').innerHTML=!Number.isFinite(custo)?'<p class="hint err">Esta peça não tem custo com mão de obra salvo.</p>':'';$('modalSalvar').disabled=true;return;}

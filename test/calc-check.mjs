@@ -17,8 +17,8 @@ const context = {
 context.window = context;
 context.globalThis = context;
 vm.createContext(context);
-vm.runInContext(script.slice(0, cut) + '\nglobalThis.__api={calcPeca,precoDeVenda,precoPorMargem,custoRealPeca,parseGcode,agregarPlacas,rotuloReserva,taxasDe};', context);
-const {calcPeca, precoDeVenda, precoPorMargem, custoRealPeca, parseGcode, agregarPlacas, rotuloReserva} = context.__api;
+vm.runInContext(script.slice(0, cut) + '\nglobalThis.__api={calcPeca,precoDeVenda,precoPorMargem,custoRealPeca,parseGcode,agregarPlacas,rotuloReserva,taxasDe,blocosCusto};', context);
+const {calcPeca, precoDeVenda, precoPorMargem, custoRealPeca, parseGcode, agregarPlacas, rotuloReserva, blocosCusto} = context.__api;
 
 const fails = [];
 function assert(cond, msg) { if (!cond) fails.push(msg); }
@@ -207,6 +207,22 @@ console.log('Preço só com a reserva nova (centavos): ' + br(Math.round(precoSa
 console.log('Preço depois (centavos): ' + br(Math.round(precoNovo.preco * 100) / 100));
 console.log('Rótulo: ' + rotuloReserva(0.1));
 console.log('Margem efetiva depois: ' + precoNovo.margem.toFixed(4) + '%');
+
+// 4 blocos de custo (caixinha: 1 peça por placa, 17,40 g, 1h05m25s, PLA R$ 160/kg, 5 min de acabamento)
+const Pcx = {...Pplaca};
+const cx = calcPeca({material: 'PLA', weight: '17.40', length: '', waste: '0', diameter: '1.75', density: '1.24',
+  printHours: '1', printMinutes: String(5 + 25 / 60), quantity: '1', plateHandlingMinutes: '0', finishMinutesPerPiece: '5', plates: 1}, Pcx);
+const bl = blocosCusto(cx);
+const c2 = (v) => Math.round(v * 100) / 100;
+assert(c2(bl.material) === 2.78 && c2(bl.energia) === 0.23 && c2(bl.direto) === 3.01, `direto: ${bl.material} ${bl.energia} ${bl.direto}`);
+assert(c2(bl.desgaste) === 0.87 && c2(bl.fixos) === 1.55 && c2(bl.reserva) === 0.60 && c2(bl.operacao) === 3.02, `operação: ${bl.operacao}`);
+assert(c2(bl.mao_obra) === 2.60 && c2(bl.total) === 8.64, `mão de obra/total: ${bl.mao_obra} ${bl.total}`);
+assert(near(bl.piso, cx.custo_sem_mo), 'direto + operação deveria ser o custo sem mão de obra');
+assert(near(bl.total, cx.custo_com_mo), 'os 4 blocos deveriam somar o custo com mão de obra de calcPeca');
+const cxPreco = precoDeVenda(bl.total, 30, zeros);
+assert(near(cxPreco.preco, cx.custo_com_mo * 1.3), 'markup 30% deveria incidir sobre o custo total');
+assert(/function blocosCusto/.test(html) && /4 · Custo total por peça/.test(html), 'a página não mostra os 4 blocos');
+console.log(`Caixinha: direto ${br(bl.direto)} · operação ${br(bl.operacao)} · piso ${br(bl.piso)} · MO ${br(bl.mao_obra)} · total ${br(bl.total)} · venda 30% ${br(cxPreco.preco)}`);
 
 if (fails.length) {
   console.error('\nFALHAS (' + fails.length + '):');
